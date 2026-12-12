@@ -1,0 +1,58 @@
+name: align-juz-amma
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  align:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        surah: [78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install deps
+        run: |
+          pip install --quiet torch --index-url https://download.pytorch.org/whl/cpu
+          pip install --quiet torchaudio --index-url https://download.pytorch.org/whl/cpu
+          pip install --quiet "transformers>=4.40,<5" librosa soundfile "numpy<2"
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+
+      - name: Cache HF models
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: hf-tarteel-base-${{ github.run_id }}
+          restore-keys: hf-tarteel-base-
+
+      - name: Fetch CC0 audio (Aaqib Azeez, Wikimedia Commons)
+        run: |
+          python - <<'PY'
+          import json, subprocess, urllib.parse
+          plan = json.load(open("plan.json"))
+          entry = next(p for p in plan if p["surah"] == ${{ matrix.surah }})
+          name = entry["file"]
+          url = "https://commons.wikimedia.org/wiki/Special:FilePath/" + urllib.parse.quote(name)
+          print("downloading", name)
+          subprocess.run(["curl", "-sL", "--fail", "-A", "InstinctResearch/1.0", "-o", "audio.mp3", url], check=True)
+          print("bytes", len(open("audio.mp3","rb").read()))
+          PY
+
+      - name: Align
+        run: python align.py audio.mp3 ${{ matrix.surah }} timings-${{ matrix.surah }}.json
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: timings-${{ matrix.surah }}
+          path: timings-${{ matrix.surah }}.json
+          if-no-files-found: error
