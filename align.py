@@ -24,7 +24,17 @@ def norm(t):
     return re.sub(r"[^\u0621-\u064A]", "", t)
 
 
+import os as _os
+CACHE_PATH = _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "quran_uthmani.json")
+
+
 def fetch_ayahs(surah):
+    import os
+    if os.path.exists(CACHE_PATH):
+        cached = json.load(open(CACHE_PATH))
+        entry = cached.get(str(surah))
+        if entry:
+            return [(int(k), v) for k, v in sorted(entry.items(), key=lambda kv: int(kv[0]))]
     url = f"https://api.alquran.cloud/v1/surah/{surah}/quran-uthmani"
     with urllib.request.urlopen(url, timeout=60) as r:
         d = json.load(r)

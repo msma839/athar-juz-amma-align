@@ -1,0 +1,42 @@
+name: align-one
+
+on:
+  workflow_dispatch:
+    inputs:
+      surah:
+        description: 'Surah number (78-114)'
+        required: true
+
+jobs:
+  align:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install deps
+        run: |
+          pip install --quiet torch --index-url https://download.pytorch.org/whl/cpu
+          pip install --quiet torchaudio --index-url https://download.pytorch.org/whl/cpu
+          pip install --quiet "transformers>=4.40,<5" librosa soundfile "numpy<2"
+      - name: Fetch CC0 audio
+        run: |
+          python - <<'PY'
+          import json, subprocess, urllib.parse
+          plan = json.load(open("plan.json"))
+          entry = next(p for p in plan if p["surah"] == ${{ inputs.surah }})
+          url = "https://commons.wikimedia.org/wiki/Special:FilePath/" + urllib.parse.quote(entry["file"])
+          subprocess.run(["curl", "-sL", "--fail", "--retry", "3",
+                          "-A", "InstinctResearch/1.0 (contact: msma8399@gmail.com)",
+                          "-o", "audio.mp3", url], check=True)
+          PY
+      - name: Align
+        run: |
+          cp quran_uthmani.json /tmp/quran_uthmani.json
+          python align.py audio.mp3 ${{ inputs.surah }} timings-${{ inputs.surah }}.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: timings-${{ inputs.surah }}
+          path: timings-${{ inputs.surah }}.json
