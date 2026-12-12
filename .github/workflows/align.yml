@@ -44,7 +44,7 @@ jobs:
           name = entry["file"]
           url = "https://commons.wikimedia.org/wiki/Special:FilePath/" + urllib.parse.quote(name)
           print("downloading", name)
-          subprocess.run(["curl", "-sL", "--fail", "-A", "InstinctResearch/1.0", "-o", "audio.mp3", url], check=True)
+          subprocess.run(["curl", "-sL", "--fail", "-A", "InstinctResearch/1.0 (contact: msma8399@gmail.com)", "--retry", "3", "-o", "audio.mp3", url], check=True)
           print("bytes", len(open("audio.mp3","rb").read()))
           PY
 
